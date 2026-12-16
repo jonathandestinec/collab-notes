@@ -1,6 +1,6 @@
 import "./db";
 import home from "../public/index.html";
-import { createUser, SignupBody } from "./auth";
+import { createUser, SignupBody, startSession } from "./auth";
 import { z } from "zod";
 
 const server = Bun.serve({
@@ -40,10 +40,10 @@ const server = Bun.serve({
           );
         }
 
+        startSession(req, user.id);
+
         return Response.json(user, { status: 201 });
       },
-
-
     },
   },
 });

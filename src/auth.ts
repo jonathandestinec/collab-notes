@@ -32,3 +32,31 @@ export async function createUser(email: string, password: string) {
 
   return { id, email };
 }
+
+const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days, in seconds
+
+export const createSession = (userId: string) => {
+  const id = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString(
+    "base64url",
+  );
+
+  const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL;
+
+  // add user session to sessions table
+  db.query(
+    `INSERT INTO sessions (id, user_id, expires_at) VALUES ($id, $userId, $expiresAt)`,
+  ).run(id, userId, expiresAt);
+
+  return { id, maxAge: SESSION_TTL };
+};
+
+export const startSession = (req: Bun.BunRequest, userId: string) => {
+  const session = createSession(userId);
+  req.cookies.set("sid", session.id, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: session.maxAge,
+  });
+};
