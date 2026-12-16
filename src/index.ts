@@ -1,11 +1,50 @@
 import "./db";
 import home from "../public/index.html";
+import { createUser, SignupBody } from "./auth";
+import { z } from "zod";
 
 const server = Bun.serve({
   port: Number(process.env.PORT) || 3000,
   routes: {
     "/": home,
     "/health": () => new Response("ok"),
+    "/api/signup": {
+      POST: async (req) => {
+        const body = await req.json().catch(() => null);
+
+        // validate the body against the ZOD schema
+        const parsed = SignupBody.safeParse(body);
+
+        if (!parsed.success) {
+          return Response.json(
+            {
+              error: z.flattenError(parsed.error),
+            },
+            {
+              status: 409,
+            },
+          );
+        }
+
+        // now create user
+        const user = await createUser(parsed.data.email, parsed.data.password);
+
+        if (!user) {
+          return Response.json(
+            {
+              error: "User already exists",
+            },
+            {
+              status: 400,
+            },
+          );
+        }
+
+        return Response.json(user, { status: 201 });
+      },
+
+
+    },
   },
 });
 console.log(`Listening on ${server.url}`);
