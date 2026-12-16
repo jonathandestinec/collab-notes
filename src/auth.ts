@@ -60,3 +60,24 @@ export const startSession = (req: Bun.BunRequest, userId: string) => {
     maxAge: session.maxAge,
   });
 };
+
+export function getSessionUser(sid: string | null | undefined) {
+  if (!sid) {
+    return null;
+  }
+
+  // your query + checks
+  const sessionUser = db
+    .query(
+      `SELECT users.id, users.email, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id = $sid`,
+    )
+    .get({ $sid: sid }) as
+    | { id: string; email: string; expires_at: number }
+    | undefined;
+
+  if (!sessionUser || sessionUser.expires_at < Math.floor(Date.now() / 1000)) {
+    return null;
+  }
+
+  return { id: sessionUser.id, email: sessionUser.email };
+}

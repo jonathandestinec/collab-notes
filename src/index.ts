@@ -1,7 +1,8 @@
 import "./db";
 import home from "../public/index.html";
-import { createUser, SignupBody, startSession } from "./auth";
+import { createUser, getSessionUser, SignupBody, startSession } from "./auth";
 import { z } from "zod";
+import { db } from "./db";
 
 const server = Bun.serve({
   port: Number(process.env.PORT) || 3000,
@@ -43,6 +44,32 @@ const server = Bun.serve({
         startSession(req, user.id);
 
         return Response.json(user, { status: 201 });
+      },
+    },
+    "/api/me": {
+      GET: (req) => {
+        const sid = req.cookies.get("sid");
+
+        // GetSessionUser
+        const userSession = getSessionUser(sid);
+
+        if (!userSession) {
+          return Response.json(
+            {
+              error: "Unauthorized",
+            },
+            {
+              status: 401,
+            },
+          );
+        }
+
+        return Response.json(
+          userSession,
+          {
+            status: 200,
+          },
+        );
       },
     },
   },
