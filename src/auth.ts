@@ -2,7 +2,14 @@ import { z } from "zod";
 import { db } from "./db.ts";
 import { SQLiteError } from "bun:sqlite";
 
+const DUMMY_HASH = await Bun.password.hash("dummy-password");
+
 export const SignupBody = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  password: z.string().min(8).max(128),
+});
+
+export const SigninBody = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(8).max(128),
 });
@@ -80,4 +87,37 @@ export function getSessionUser(sid: string | null | undefined) {
   }
 
   return { id: sessionUser.id, email: sessionUser.email };
+}
+
+export async function verifyCredentials(email: string, password: string) {
+  const user = db
+    .query<
+      {
+        email: string;
+        id: string;
+        password_hash: string;
+      },
+      { email: string }
+    >(
+      `
+    SELECT email, id, password_hash FROM users WHERE email = $email
+    `,
+    )
+    .get({ email });
+
+  //verify password
+  if (!user) {
+    // dummy hash to prevent timing attacks
+
+    await Bun.password.verify(password, DUMMY_HASH);
+    return null;
+  }
+
+  const validPassword = await Bun.password.verify(password, user.password_hash);
+
+  if (!validPassword) {
+    return null;
+  }
+
+  return { id: user.id, email: user.email };
 }
