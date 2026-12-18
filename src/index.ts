@@ -1,6 +1,6 @@
 import "./db";
 import home from "../public/index.html";
-import { createUser, getSessionUser, SignupBody, startSession } from "./auth";
+import { createUser, SignupBody, startSession } from "./authFunctions";
 import { z } from "zod";
 import { db } from "./db";
 import { authRoutes } from "./routes/auth";

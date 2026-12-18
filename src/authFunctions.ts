@@ -3,6 +3,7 @@ import { db } from "./db.ts";
 import { SQLiteError } from "bun:sqlite";
 
 const DUMMY_HASH = await Bun.password.hash("dummy-password");
+const CSRF_SECRET = process.env.CSRF_SECRET;
 
 export const SignupBody = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
@@ -68,7 +69,7 @@ export const startSession = (req: Bun.BunRequest, userId: string) => {
   });
 };
 
-export function getSessionUser(sid: string | null | undefined) {
+export function verifySessionUser(sid: string | null | undefined) {
   if (!sid) {
     return null;
   }
@@ -121,3 +122,21 @@ export async function verifyCredentials(email: string, password: string) {
 
   return { id: user.id, email: user.email };
 }
+
+export const deleteSession = (sid: string) => {
+  db.query(`DELETE FROM sessions WHERE id = $sid`).run({ $sid: sid });
+  return true;
+};
+
+export const createCsrfToken = (sid: string) => {
+  return Bun.CSRF.generate(`${CSRF_SECRET}:${sid}`, {
+    expiresIn: 60 * 60 * 1000,
+  });
+};
+
+export const verifyCsrfToken = (sid: string, token: string | null) => {
+  if (!token) return false;
+  return Bun.CSRF.verify(token, {
+    secret: `${CSRF_SECRET}:${sid}`,
+  });
+};

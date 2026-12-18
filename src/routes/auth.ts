@@ -1,8 +1,15 @@
-import { SigninBody, SignupBody, verifyCredentials } from "../auth";
+import {
+  createCsrfToken,
+  deleteSession,
+  SigninBody,
+  SignupBody,
+  verifyCredentials,
+  verifyCsrfToken,
+} from "../authFunctions";
 import z from "zod";
-import { createUser } from "../auth";
-import { startSession } from "../auth";
-import { getSessionUser } from "../auth";
+import { createUser } from "../authFunctions";
+import { startSession } from "../authFunctions";
+import { verifySessionUser } from "../authFunctions";
 
 export const signup = async (req: Bun.BunRequest) => {
   const body = await req.json().catch(() => null);
@@ -44,7 +51,7 @@ export const me = async (req: Bun.BunRequest) => {
   const sid = req.cookies.get("sid");
 
   // GetSessionUser
-  const userSession = getSessionUser(sid);
+  const userSession = verifySessionUser(sid);
 
   if (!userSession) {
     return Response.json(
@@ -96,6 +103,60 @@ export const login = async (req: Bun.BunRequest) => {
   return Response.json(user, { status: 200 });
 };
 
+export const logout = (req: Bun.BunRequest) => {
+  //check active session
+  const sid = req.cookies.get("sid");
+  const csrfToken = req.headers.get("x-CSRF-Token");
+
+  if (!sid) {
+    return new Response(null, {
+      status: 204,
+    });
+  }
+
+  if (!verifyCsrfToken(sid, csrfToken)) {
+    return Response.json(
+      {
+        error: "Invalid CSRF Token",
+      },
+      { status: 403 },
+    );
+  }
+
+  deleteSession(sid);
+
+  req.cookies.delete("sid");
+
+  return new Response(null, {
+    status: 204,
+  });
+};
+
+export const csrf = (req: Bun.BunRequest) => {
+  const sid = req.cookies.get("sid");
+
+  const verifiedUser = verifySessionUser(sid);
+
+  if (!sid || !verifiedUser) {
+    return Response.json(
+      {
+        error: "Unauthorized",
+      },
+      { status: 401 },
+    );
+  }
+
+  const csrfToken = createCsrfToken(sid);
+  return Response.json(
+    {
+      token: csrfToken,
+    },
+    {
+      status: 200,
+    },
+  );
+};
+
 export const authRoutes = {
   "/api/signup": {
     POST: signup,
@@ -105,5 +166,11 @@ export const authRoutes = {
   },
   "/api/login": {
     POST: login,
+  },
+  "/api/logout": {
+    POST: logout,
+  },
+  "/api/csrf": {
+    GET: csrf,
   },
 };
