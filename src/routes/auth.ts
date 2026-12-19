@@ -5,6 +5,7 @@ import {
   SignupBody,
   verifyCredentials,
   verifyCsrfToken,
+  withAuth,
 } from "../authFunctions";
 import z from "zod";
 import { createUser } from "../authFunctions";
@@ -47,27 +48,7 @@ export const signup = async (req: Bun.BunRequest) => {
   return Response.json(user, { status: 201 });
 };
 
-export const me = async (req: Bun.BunRequest) => {
-  const sid = req.cookies.get("sid");
-
-  // GetSessionUser
-  const userSession = verifySessionUser(sid);
-
-  if (!userSession) {
-    return Response.json(
-      {
-        error: "Unauthorized",
-      },
-      {
-        status: 401,
-      },
-    );
-  }
-
-  return Response.json(userSession, {
-    status: 200,
-  });
-};
+export const me = withAuth((req, user) => Response.json(user));
 
 export const login = async (req: Bun.BunRequest) => {
   const body = await req.json().catch(() => null);
@@ -132,30 +113,10 @@ export const logout = (req: Bun.BunRequest) => {
   });
 };
 
-export const csrf = (req: Bun.BunRequest) => {
-  const sid = req.cookies.get("sid");
-
-  const verifiedUser = verifySessionUser(sid);
-
-  if (!sid || !verifiedUser) {
-    return Response.json(
-      {
-        error: "Unauthorized",
-      },
-      { status: 401 },
-    );
-  }
-
-  const csrfToken = createCsrfToken(sid);
-  return Response.json(
-    {
-      token: csrfToken,
-    },
-    {
-      status: 200,
-    },
-  );
-};
+export const csrf = withAuth((req) => {
+  const sid = req.cookies.get("sid")!;
+  return Response.json({ token: createCsrfToken(sid) });
+});
 
 export const authRoutes = {
   "/api/signup": {

@@ -15,6 +15,31 @@ export const SigninBody = z.object({
   password: z.string().min(8).max(128),
 });
 
+type AuthHandler = (
+  req: Bun.BunRequest,
+  user: { id: string; email: string },
+) => Response | Promise<Response>;
+
+export const withAuth = (handler: AuthHandler) => (req: Bun.BunRequest) => {
+  const sid = req.cookies.get("sid");
+
+  //verify SID
+  const user = verifySessionUser(sid);
+
+  if (!user) {
+    return Response.json(
+      {
+        error: "Unauthorized user",
+      },
+      {
+        status: 401,
+      },
+    );
+  }
+
+  return handler(req, user);
+};
+
 export async function createUser(email: string, password: string) {
   // create a random ID for the user
   const id = crypto.randomUUID();
@@ -139,4 +164,6 @@ export const verifyCsrfToken = (sid: string, token: string | null) => {
   return Bun.CSRF.verify(token, {
     secret: `${CSRF_SECRET}:${sid}`,
   });
-};4
+};
+
+
