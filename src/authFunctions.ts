@@ -139,4 +139,4 @@ export const verifyCsrfToken = (sid: string, token: string | null) => {
   return Bun.CSRF.verify(token, {
     secret: `${CSRF_SECRET}:${sid}`,
   });
-};
+};4
